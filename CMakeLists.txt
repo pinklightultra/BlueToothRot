@@ -56,3 +56,41 @@ target_link_libraries(BlueToothRot PRIVATE
     juce::juce_gui_basics
     juce::juce_gui_extra
 )
+
+option(BLUETOOTHROT_BUILD_DSP_TESTS "Build the C++ DSP regression test executable" ON)
+
+if(BLUETOOTHROT_BUILD_DSP_TESTS)
+    enable_testing()
+
+    add_executable(BlueToothRotDSPTests
+        tests/dsp_tests.cpp
+        Source/DSP/Parameters.h
+        Source/DSP/RFSimulationEngine.h
+        Source/DSP/JitterBuffer.h
+        Source/DSP/PacketLossConcealment.h
+        Source/DSP/SBCFilterBank.h
+        Source/DSP/HandsFreeProfile.h
+        Source/DSP/StereoDesyncEngine.h
+        Source/DSP/HeadphoneAcoustics.h
+    )
+
+    target_include_directories(BlueToothRotDSPTests PRIVATE
+        Source
+    )
+
+    target_compile_definitions(BlueToothRotDSPTests PRIVATE
+        JUCE_STANDALONE_APPLICATION=1
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+    )
+
+    # HeadphoneAcoustics.h and PacketLossConcealment.h include Parameters.h,
+    # which needs juce_audio_processors. Linking the module also compiles the
+    # JUCE modules it depends on from the FetchContent checkout above.
+    target_link_libraries(BlueToothRotDSPTests PRIVATE
+        juce::juce_audio_processors
+    )
+
+    add_test(NAME BlueToothRotDSPTests COMMAND BlueToothRotDSPTests)
+endif()

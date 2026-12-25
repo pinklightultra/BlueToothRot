@@ -28,6 +28,41 @@ jobs:
         run: |
           python -m unittest discover tests
 
+  cpp-dsp-tests:
+    name: C++ DSP Regression Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libasound2-dev libjack-jackd2-dev \
+            ladspa-sdk \
+            libfreetype6-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev \
+            libopengl-dev
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBLUETOOTHROT_BUILD_DSP_TESTS=ON
+
+      - name: Build C++ DSP Tests
+        run: |
+          cmake --build build --config Release --target BlueToothRotDSPTests -j 2
+
+      - name: Run C++ DSP Tests
+        run: |
+          ctest --test-dir build -C Release --output-on-failure
+
   build-juce-plugin:
     name: Build JUCE Plugin (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

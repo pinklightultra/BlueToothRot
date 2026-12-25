@@ -1,37 +1,43 @@
-# BlueToothRot — Real-World Bluetooth Connection Degradation & Glitch Audio Plugin
+# BlueToothRot: Real-World Bluetooth Connection Degradation and Glitch Audio Plugin
 
-A specialized lo-fi, glitch, and connection-degradation audio plugin (VST3 / CLAP / AU / Standalone) that authentically models the physical RF, transport, jitter-buffer, and psychoacoustic codec failure modes of degraded Bluetooth audio links.
+A lo-fi, glitch, and connection-degradation audio plugin that models common failure modes of degraded Bluetooth audio links. It builds as a **VST3** plugin and a **Standalone** application (see `FORMATS VST3 Standalone` in `CMakeLists.txt`).
+
+The plugin simulates RF packet loss, jitter-buffer drift and pitch warble, packet loss concealment (PLC), codec degradation, true-wireless earbud desync, and several headphone/transducer frequency responses.
 
 ---
 
-## Technical Features & Modeled Phenomena
+## Technical Features and Modeled Phenomena
 
-1. **RF Link & Channel Contention (Physical Layer)**:
-   * **Gilbert-Elliott 2-state Markov chain**: Simulates burst packet loss rather than artificial random noise.
-   * **RSSI / Distance & Obstacle Modeling**: Simulates 2.4 GHz signal attenuation through air, human tissue, and drywall.
-   * **2.4 GHz Channel Clashing**: Emulates microwave oven 50/60 Hz radiation leakage and Wi-Fi beacon collisions.
+1. **RF Link and Channel Contention**:
+   * **Gilbert-Elliott 2-state Markov chain**: Simulates burst packet loss instead of independent random dropouts.
+   * **Distance and obstacle attenuation**: Simulates 2.4 GHz path loss through air and walls, with extra attenuation applied to the secondary (right) earbud when earbud desync is raised.
+   * **2.4 GHz interference envelope**: Adds a 120 Hz half-sine burst envelope (modeling microwave leakage) that raises the bad-state entry probability and loss rate during bursts.
+   * **Antenna touch**: A forced glitch switch that drops every frame unconditionally.
 
-2. **Jitter Buffer & Resynchronization (The "Warble" Engine)**:
-   * **Asynchronous Sample Rate Conversion (ASRC)**: Dynamic time-compression and expansion ($0.90\times - 1.12\times$) as the receiver buffer drains or floods, producing rubbery, tape-like pitch warbles.
-   * **Buffer Underruns & Overflows**: Micro-clicks on empty buffer and instantaneous frame-skips on overflow.
+2. **Jitter Buffer and Resynchronization (the "Warble" Engine)**:
+   * **Fractional resampling**: Uses 4-point Hermite interpolation with a proportional playback-speed controller. Speed is clamped to 0.88x - 1.15x and scaled by the jitter-drift amount, producing tape-like pitch warbles as the buffer fill deviates from the target.
+   * **Underrun handling**: When the buffer is nearly empty, the read position is snapped back near the write position to hold the last few samples instead of reading stale data.
 
-3. **Packet Loss Concealment (PLC - The "Robotic Pitch Freeze")**:
-   * **Pitch-Synchronous Extrapolation**: Auto-correlates the last audio frame to find the fundamental pitch period and repeats that single period in a crossfaded loop. Recreates the eerie metallic "drone freeze" heard on dropping wireless calls.
-   * **Frame Repeat & Soft Mute**: Fallback modes with exponential decay.
+3. **Packet Loss Concealment (PLC)**:
+   * **Pitch-synchronous loop freeze**: Estimates a pitch period from the last 80 ms of good audio using normalized autocorrelation (lags from 600 Hz down to 50 Hz) and repeats one period while decaying linearly to silence over the configured max hold time.
+   * **Frame repeat**: Repeats the last 256-sample frame with progressive attenuation and the same linear hold decay.
+   * **Hard squelch**: Applies a 2 ms linear fade to silence.
 
-4. **Authentic Codec Emulation**:
-   * **A2DP SBC (Subband Codec)**: 8-band polyphase analysis/synthesis filter bank with dynamic bitpool starvation (allocating bits to subbands and truncating high frequencies).
-   * **HFP 1.5 CVSD (Continuously Variable Slope Delta)**: 8 kHz telephone bandpass with 1-bit delta modulation and syllabic companding slope-overload distortion.
-   * **HFP 1.6 mSBC (Wideband Speech)**: 16 kHz bandpass with 7.5ms voice framing.
+4. **Codec Simulation**:
+   * **A2DP SBC approximation**: An 8-band lowpass-cascade approximation of a subband filter bank with bitpool-based bit allocation. Low bitpools starve and drop the higher subbands; high bitpools keep all eight bands. The output is scaled by 0.75 on reconstruction.
+   * **HFP 1.5 CVSD**: 1-bit delta modulation with 4-bit syllabic companding (step size adapts between 0.005 and 0.45) and a one-pole high-pass/low-pass bandpass approximation around the telephone band.
+   * **HFP 1.6 mSBC**: Wideband bandpass approximation followed by soft saturation via `tanh`.
+   * **AAC transient profile**: A mild sinusoidal gain modulation of the input.
 
-5. **Headphone Transducer & Bone Conduction Acoustics**:
-   * **Cheap In-Ear Earbuds**: Broken silicone tip seal modeling (steep sub-bass roll-off), 3.2 kHz ear-canal acoustic resonance peak, and plasticky micro-driver transient clipping.
-   * **Consumer Over-Ear**: Boomy 110 Hz bass boost, 320 Hz hollow earcup cavity enclosure resonance, foam pad high-frequency damping, and acoustic ear cup crossfeed.
-   * **Bone Conduction (Cheekbone Transducers)**: Sub-bass transmission cutoff (< 150 Hz), steep skull-bone acoustic low-pass filtering (> 4.8 kHz), 1.8 kHz speech clarity band boost, and tactile transducer motor skin buzz harmonic distortion.
+5. **Headphone Transducer Acoustics**:
+   * **Flat**: Bypass (output is identical to input).
+   * **Cheap in-ear earbuds**: Variable high-pass cutoff (50-230 Hz) tied to the seal control, a 3.2 kHz peaking resonance (+5 dB, Q 2.2), and a 1.15x output gain hard-clipped to +/-1.0.
+   * **Consumer over-ear**: 110 Hz low shelf (+4 dB), 320 Hz cavity peaking resonance (+3 dB, Q 2.5), 11 kHz low-pass damping, and 0.07 interaural crossfeed.
+   * **Bone conduction**: 150 Hz high-pass, 4.8 kHz low-pass, 1.8 kHz speech-band peaking resonance (+6 dB, Q 1.4), and a 220 Hz low-pass side path that drives `tanh` buzz harmonics mixed in according to the seal/drive control.
 
 6. **True Wireless Stereo (TWS) Desync**:
-   * Independent RF packet loss on Left and Right channels.
-   * Cross-head RF shadowing: The secondary earbud experiences random dropouts and 5–30ms micro-delay slips before snapping back.
+   * Independent RF drop decisions for left and right channels, with extra path loss on the right channel.
+   * A fractional delay line on the right channel that periodically picks a new slip target (up to 35 ms scaled by the desync amount) and glides toward it.
 
 ---
 
@@ -39,23 +45,37 @@ A specialized lo-fi, glitch, and connection-degradation audio plugin (VST3 / CLA
 
 ```
 BlueToothRot/
-├── CMakeLists.txt              # Standard JUCE CMake build script (VST3, AU, Standalone)
+├── .github/
+│   └── workflows/
+│       └── ci.yml                  # CI: Python DSP tests, C++ DSP tests, JUCE plugin build
+├── .gitignore
+├── CMakeLists.txt                  # JUCE CMake build (VST3, Standalone, C++ DSP tests)
+├── LICENSE                         # MIT License
 ├── README.md
+├── bone_conduction_demo.wav        # Pre-rendered demo audio
+├── degraded_demo.wav               # Pre-rendered demo audio
+├── earbuds_demo.wav                # Pre-rendered demo audio
+├── over_ear_demo.wav               # Pre-rendered demo audio
 ├── scripts/
-│   └── test_bluetooth_dsp.py   # Standalone Python prototype to hear the DSP on any WAV immediately
+│   └── test_bluetooth_dsp.py       # Python prototype and WAV processing script
+├── tests/
+│   ├── README.md                   # How to run the test suites
+│   ├── dsp_tests.cpp               # C++ DSP regression tests
+│   └── test_dsp.py                 # Python prototype tests (unittest)
 └── Source/
-    ├── PluginProcessor.h       # JUCE AudioProcessor & APVTS parameter layout
+    ├── PluginProcessor.h           # JUCE AudioProcessor and APVTS parameter layout
     ├── PluginProcessor.cpp
-    ├── PluginEditor.h          # Custom UI with Bluetooth signal meters and controls
+    ├── PluginEditor.h              # Custom UI with Bluetooth signal meters and controls
     ├── PluginEditor.cpp
     └── DSP/
-        ├── Parameters.h        # Parameter IDs, enums, and layout constants
-        ├── RFSimulationEngine.h # Gilbert-Elliott Markov model & RF interference
-        ├── JitterBuffer.h      # Fractional Hermite resampler & dynamic ASRC warble
-        ├── PacketLossConcealment.h # Pitch auto-correlation & metallic loop freeze
-        ├── SBCFilterBank.h     # 8-band polyphase SBC subband quantizer
-        ├── HandsFreeProfile.h  # CVSD delta modulation & 8k/16k telecom filtering
-        └── StereoDesyncEngine.h# True Wireless earbud desynchronizer
+        ├── Parameters.h            # Parameter IDs, enums, and APVTS layout (JUCE)
+        ├── RFSimulationEngine.h    # Gilbert-Elliott Markov model and RF interference
+        ├── JitterBuffer.h          # Fractional Hermite resampler and dynamic ASRC warble
+        ├── PacketLossConcealment.h # Pitch autocorrelation and loop-freeze PLC
+        ├── SBCFilterBank.h         # 8-band subband split and bitpool allocation
+        ├── HandsFreeProfile.h      # CVSD delta modulation and mSBC filtering/saturation
+        ├── StereoDesyncEngine.h    # True Wireless earbud delay and desync engine
+        └── HeadphoneAcoustics.h    # Biquad filters for earbud, over-ear, and bone-conduction profiles
 ```
 
 ---
@@ -65,18 +85,58 @@ BlueToothRot/
 ### Prerequisites
 * CMake 3.22 or newer
 * A C++20 compliant compiler (MSVC 2019/2022, Clang 14+, or GCC 11+)
+* Network access on the first configure: JUCE 8.0.4 is fetched automatically via CMake `FetchContent`
+* On Linux, the JUCE GUI/audio development packages used by CI (`libasound2-dev`, `libjack-jackd2-dev`, X11, FreeType/Fontconfig, OpenGL) are required
 
 ### Build Commands
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
-The compiled VST3 and Standalone binaries will be located in `build/BlueToothRot_artefacts/Release/`.
+The compiled VST3 and Standalone binaries are written under `build/BlueToothRot_artefacts/Release/`.
+
+The C++ DSP test executable is built by default as the `BlueToothRotDSPTests` target. To skip it and build only the plugin, configure with `-DBLUETOOTHROT_BUILD_DSP_TESTS=OFF`.
 
 ---
 
-## Testing the DSP Immediately (Python Prototype)
-You can test the entire DSP chain immediately without compiling C++:
+## Testing
+
+### Python Prototype Tests
+The Python script is a standalone prototype for quickly rendering degraded WAV files without compiling C++. Its tests require Python 3.11+ with `numpy` and `scipy`:
+```bash
+pip install numpy scipy
+python -m unittest discover tests -v
+```
+
+You can also process a WAV file directly with the prototype:
 ```bash
 python scripts/test_bluetooth_dsp.py --input your_song.wav --output degraded.wav --distance 0.75 --codec sbc
 ```
+The Python prototype is a separate simplified implementation and is not sample-identical to the C++ DSP. It covers tone generation, headphone acoustics profiles, codec/PLC paths, and the full degradation chain.
+
+### C++ DSP Tests
+The `BlueToothRotDSPTests` executable (built from `tests/dsp_tests.cpp`) links the real headers in `Source/DSP/`. `HeadphoneAcoustics.h` and `PacketLossConcealment.h` include `Parameters.h`, which depends on JUCE, so the test target links `juce::juce_audio_processors` from the same FetchContent JUCE checkout as the plugin.
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DBLUETOOTHROT_BUILD_DSP_TESTS=ON
+cmake --build build --config Release --target BlueToothRotDSPTests
+ctest --test-dir build -C Release --output-on-failure
+```
+On multi-config generators (for example Visual Studio on Windows), the executable is at `build/Release/BlueToothRotDSPTests.exe`; on single-config generators it is at `build/BlueToothRotDSPTests`. The executable can also be run directly and exits non-zero if any check fails.
+
+The C++ tests use fixed inputs and check finite/bounded output plus concrete properties:
+* RF forced glitch always drops, loss rate rises with distance/obstacle/interference, and the right channel loses more frames under desync
+* Jitter buffer is bit-exact with zero drift, and warble and underrun paths stay finite and bounded
+* PLC robot-freeze, frame-repeat, and hard-squelch modes stay finite, bounded, and decay to silence after the hold window (or the 2 ms squelch fade)
+* SBC output is silent for zero input and at bitpool 2, preserves a 480 Hz tone near the 0.75 reconstruction scale at bitpool 53, and changes substantially at bitpool 20 where subbands 5-7 are starved
+* HFP CVSD and mSBC outputs are finite and bounded for sine, silence, and large inputs
+* StereoDesync passes through exactly at zero amount and stays finite/bounded when active
+* HeadphoneAcoustics is bit-exact in Flat mode, finite/bounded for all profiles and seal settings, clips earbud output to +/-1, and attenuates 100 Hz more than 440 Hz in Bone Conduction mode
+
+See `tests/README.md` for a summary of both suites.
+
+---
+
+## License
+
+MIT License. Copyright (c) 2026 Justin Severn. See [LICENSE](LICENSE).
