@@ -1,4 +1,4 @@
-# BlueToothRot: Real-World Bluetooth Connection Degradation and Glitch Audio Plugin
+﻿# BlueToothRot: Real-World Bluetooth Connection Degradation and Glitch Audio Plugin
 
 A lo-fi, glitch, and connection-degradation audio plugin that models common failure modes of degraded Bluetooth audio links. It builds as a **VST3** plugin and a **Standalone** application (see `FORMATS VST3 Standalone` in `CMakeLists.txt`).
 
@@ -45,37 +45,37 @@ The plugin simulates RF packet loss, jitter-buffer drift and pitch warble, packe
 
 ```
 BlueToothRot/
-├── .github/
-│   └── workflows/
-│       └── ci.yml                  # CI: Python DSP tests, C++ DSP tests, JUCE plugin build
-├── .gitignore
-├── CMakeLists.txt                  # JUCE CMake build (VST3, Standalone, C++ DSP tests)
-├── LICENSE                         # MIT License
-├── README.md
-├── bone_conduction_demo.wav        # Pre-rendered demo audio
-├── degraded_demo.wav               # Pre-rendered demo audio
-├── earbuds_demo.wav                # Pre-rendered demo audio
-├── over_ear_demo.wav               # Pre-rendered demo audio
-├── scripts/
-│   └── test_bluetooth_dsp.py       # Python prototype and WAV processing script
-├── tests/
-│   ├── README.md                   # How to run the test suites
-│   ├── dsp_tests.cpp               # C++ DSP regression tests
-│   └── test_dsp.py                 # Python prototype tests (unittest)
-└── Source/
-    ├── PluginProcessor.h           # JUCE AudioProcessor and APVTS parameter layout
-    ├── PluginProcessor.cpp
-    ├── PluginEditor.h              # Custom UI with Bluetooth signal meters and controls
-    ├── PluginEditor.cpp
-    └── DSP/
-        ├── Parameters.h            # Parameter IDs, enums, and APVTS layout (JUCE)
-        ├── RFSimulationEngine.h    # Gilbert-Elliott Markov model and RF interference
-        ├── JitterBuffer.h          # Fractional Hermite resampler and dynamic ASRC warble
-        ├── PacketLossConcealment.h # Pitch autocorrelation and loop-freeze PLC
-        ├── SBCFilterBank.h         # 8-band subband split and bitpool allocation
-        ├── HandsFreeProfile.h      # CVSD delta modulation and mSBC filtering/saturation
-        ├── StereoDesyncEngine.h    # True Wireless earbud delay and desync engine
-        └── HeadphoneAcoustics.h    # Biquad filters for earbud, over-ear, and bone-conduction profiles
+â”œâ”€â”€ .github/
+â”‚   â””â”€â”€ workflows/
+â”‚       â””â”€â”€ ci.yml                  # CI: Python DSP tests, C++ DSP tests, JUCE plugin build
+â”œâ”€â”€ .gitignore
+â”œâ”€â”€ CMakeLists.txt                  # JUCE CMake build (VST3, Standalone, C++ DSP tests)
+â”œâ”€â”€ LICENSE                         # MIT License
+â”œâ”€â”€ README.md
+â”œâ”€â”€ bone_conduction_demo.wav        # Pre-rendered demo audio
+â”œâ”€â”€ degraded_demo.wav               # Pre-rendered demo audio
+â”œâ”€â”€ earbuds_demo.wav                # Pre-rendered demo audio
+â”œâ”€â”€ over_ear_demo.wav               # Pre-rendered demo audio
+â”œâ”€â”€ scripts/
+â”‚   â””â”€â”€ test_bluetooth_dsp.py       # Python prototype and WAV processing script
+â”œâ”€â”€ tests/
+â”‚   â”œâ”€â”€ README.md                   # How to run the test suites
+â”‚   â”œâ”€â”€ dsp_tests.cpp               # C++ DSP regression tests
+â”‚   â””â”€â”€ test_dsp.py                 # Python prototype tests (unittest)
+â””â”€â”€ Source/
+    â”œâ”€â”€ PluginProcessor.h           # JUCE AudioProcessor and APVTS parameter layout
+    â”œâ”€â”€ PluginProcessor.cpp
+    â”œâ”€â”€ PluginEditor.h              # Custom UI with Bluetooth signal meters and controls
+    â”œâ”€â”€ PluginEditor.cpp
+    â””â”€â”€ DSP/
+        â”œâ”€â”€ Parameters.h            # Parameter IDs, enums, and APVTS layout (JUCE)
+        â”œâ”€â”€ RFSimulationEngine.h    # Gilbert-Elliott Markov model and RF interference
+        â”œâ”€â”€ JitterBuffer.h          # Fractional Hermite resampler and dynamic ASRC warble
+        â”œâ”€â”€ PacketLossConcealment.h # Pitch autocorrelation and loop-freeze PLC
+        â”œâ”€â”€ SBCFilterBank.h         # 8-band subband split and bitpool allocation
+        â”œâ”€â”€ HandsFreeProfile.h      # CVSD delta modulation and mSBC filtering/saturation
+        â”œâ”€â”€ StereoDesyncEngine.h    # True Wireless earbud delay and desync engine
+        â””â”€â”€ HeadphoneAcoustics.h    # Biquad filters for earbud, over-ear, and bone-conduction profiles
 ```
 
 ---
@@ -140,3 +140,4 @@ See `tests/README.md` for a summary of both suites.
 ## License
 
 MIT License. Copyright (c) 2026 Justin Severn. See [LICENSE](LICENSE).
+
